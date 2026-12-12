@@ -130,6 +130,7 @@ func decodeResourceTypeName(mapper apimeta.RESTMapper, s string) (gvk schema.Gro
 type pagedListPrinter struct {
 	merge  bool
 	merged runtime.Object
+	items  []runtime.Object
 }
 
 func newPagedListPrinter(merge bool) *pagedListPrinter {
@@ -140,23 +141,24 @@ func (p *pagedListPrinter) printPage(page runtime.Object, lastPage bool, printer
 	if !p.merge {
 		return printer(page, w)
 	}
+	multiPage := p.merged != nil || !lastPage
 	if p.merged == nil {
 		p.merged = page
-	} else {
-		items, err := apimeta.ExtractList(p.merged)
-		if err != nil {
-			return err
-		}
-		pageItems, err := apimeta.ExtractList(page)
-		if err != nil {
-			return err
-		}
-		if err := apimeta.SetList(p.merged, append(items, pageItems...)); err != nil {
-			return err
-		}
 	}
-	if !lastPage {
-		return nil
+	// Collect each page once. Rebuilding the typed list on every page
+	// copies all previously seen items again.
+	if multiPage {
+		items, err := apimeta.ExtractList(page)
+		if err != nil {
+			return err
+		}
+		p.items = append(p.items, items...)
+		if !lastPage {
+			return nil
+		}
+		if err := apimeta.SetList(p.merged, p.items); err != nil {
+			return err
+		}
 	}
 	// The pagination metadata of the first page is meaningless for the merged list.
 	listMeta, err := apimeta.ListAccessor(p.merged)

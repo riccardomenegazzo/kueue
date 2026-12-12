@@ -251,6 +251,9 @@ cq1    cohort1   1                   2                    true     60m
 			listPages: []runtime.Object{
 				&kueue.ClusterQueueList{
 					Continue: "page2",
+				},
+				&kueue.ClusterQueueList{
+					Continue: "page3",
 					Items:    []kueue.ClusterQueue{{Name: "a"}},
 				},
 				&kueue.ClusterQueueList{

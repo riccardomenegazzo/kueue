@@ -17,11 +17,15 @@ limitations under the License.
 package list
 
 import (
+	"io"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+
+	kueue "sigs.k8s.io/kueue/apis/kueue/v1beta2"
 )
 
 func TestDecodeResourceTypeName(t *testing.T) {
@@ -102,5 +106,20 @@ func TestDecodeResourceTypeName(t *testing.T) {
 				t.Errorf("Unexpected found (-want/+got):\n%s", diff)
 			}
 		})
+	}
+}
+
+func BenchmarkPagedListPrinter(b *testing.B) {
+	page := kueue.WorkloadList{Items: make([]kueue.Workload, 100)}
+	printList := func(runtime.Object, io.Writer) error { return nil }
+	b.ReportAllocs()
+	for b.Loop() {
+		pager := newPagedListPrinter(true)
+		for i := range 20 {
+			p := page
+			if err := pager.printPage(&p, i == 19, printList, io.Discard); err != nil {
+				b.Fatal(err)
+			}
+		}
 	}
 }
